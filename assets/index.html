@@ -348,7 +348,7 @@ body.celebrate .pill .dots{display:none}
   <div class="panel">
     <div class="row entry" data-sheet="logs"><span class="k strong">连接日志</span><span class="v">查看<span class="chev">›</span></span></div>
     <div class="row entry" data-sheet="backup"><span class="k strong">备份与恢复</span><span class="v">导出配置<span class="chev">›</span></span></div>
-    <div class="row"><span class="k">关于</span><span class="v">Muxer 0.3.3 · sing-box 内核</span></div>
+    <div class="row"><span class="k">关于</span><span class="v">Muxer 0.3.4 · sing-box 内核</span></div>
   </div>
  </section>
 </main>
@@ -410,8 +410,8 @@ function toggle(){if(!NODES.length){showToast("先导入订阅");openSheet("impo
 window.__vpnState=function(s,msg){addLog("状态 "+s+(msg?" "+msg:""));if(s==="connecting")setState("connecting");else if(s==="on")setState("on");else{setState("off");if(msg)showToast(msg)}};
 window.__toast=function(t){showToast(t)};
 window.__loadNodes=function(namesJson,selected){try{const arr=JSON.parse(namesJson);NODES.length=0;arr.forEach(n=>NODES.push([n[0],n[1],0,n[2],n[3]]));
- const sel=NODES.find(n=>n[0]===selected)||NODES[0];if(sel){node={name:sel[0],proto:sel[1],lat:0};$("#rowNode").innerHTML=sel[0]+"<small>"+sel[1]+"</small>"}renderNodes();setState(state)}catch(e){}};
-window.__subResult=function(count,msg,namesJson){showToast(msg);addLog(msg);if(count>0)window.__loadNodes(namesJson,"")};
+ const sel=NODES.find(n=>n[0]===selected)||NODES[0];if(sel){node={name:sel[0],proto:sel[1],lat:0};$("#rowNode").innerHTML=sel[0]+"<small>"+sel[1]+"</small>"}else{node={name:"未导入订阅",proto:"",lat:0};$("#rowNode").innerHTML="未导入订阅<small>点节点页导入</small>"}renderNodes();setState(state)}catch(e){}};
+window.__subResult=function(count,msg,namesJson){showToast(msg);addLog(msg);window.__loadNodes(namesJson||"[]","")};
 window.__speedResult=function(json){try{const a=JSON.parse(json);a.forEach((lat,i)=>{if(NODES[i])NODES[i][2]=lat});NODES.sort((x,y)=>(x[2]<0?1e9:x[2])-(y[2]<0?1e9:y[2]));renderNodes($("#search").value.trim());
  const best=NODES.find(n=>n[2]>0);if(best){node.lat=(node.name===best[0]?best[2]:node.lat);showToast("测速完成 · 最快 "+best[0]+" "+best[2]+" ms")}else showToast("测速完成 · 全部超时");addLog("测速完成")}catch(e){}};
 $("#orbBtn").onclick=toggle;

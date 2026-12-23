@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     MuxerVpnService.stateListener = (state, msg) ->
         js("window.__vpnState&&__vpnState(" + q(state) + "," + q(msg) + ")");
     web.postDelayed(() -> {
-      String nodes = getSharedPreferences("muxer", MODE_PRIVATE).getString("nodes_json", "[]");
+      String nodes = validStoredNodesJson(); // 清掉旧版残留的提示节点（客户端太旧之类）
       String sel = getSharedPreferences("muxer", MODE_PRIVATE).getString("selected_node", "");
       js("window.__loadNodes&&__loadNodes(" + q(nodes) + "," + q(sel) + ")");
       js("window.__vpnState&&__vpnState(" + q(MuxerVpnService.running ? "on" : "off") + ",'')");
@@ -72,7 +72,9 @@ public class MainActivity extends Activity {
               ? Subscription.importUrl(u) : Subscription.parseDetailed(u);
           List<Subscription.Node> nodes = res.nodes;
           if (nodes.isEmpty()) {
-            js("window.__subResult&&__subResult(0," + q(res.detail.isEmpty() ? "未解析到节点" : res.detail) + ",'[]')");
+            // 导入失败也清旧提示节点残留；真实旧节点保留并回传界面刷新
+            js("window.__subResult&&__subResult(0," + q(res.detail.isEmpty() ? "未解析到节点" : res.detail)
+                + "," + q(validStoredNodesJson()) + ")");
             return;
           }
           // 配置与订阅只存本机私有目录
@@ -88,7 +90,8 @@ public class MainActivity extends Activity {
           js("window.__subResult&&__subResult(" + nodes.size() + ","
               + q("订阅已导入 · " + nodes.size() + " 个节点（" + res.format + "）" + (res.unsupported>0 ? "，跳过不支持 "+res.unsupported+" 个" : "")) + "," + q(arr.toString()) + ")");
         } catch (Exception e) {
-          js("window.__subResult&&__subResult(0," + q("导入失败：" + (e.getMessage()==null?e.toString():e.getMessage())) + ",'[]')");
+          js("window.__subResult&&__subResult(0," + q("导入失败：" + (e.getMessage()==null?e.toString():e.getMessage()))
+              + "," + q(validStoredNodesJson()) + ")");
         }
       });
     }
@@ -148,6 +151,30 @@ public class MainActivity extends Activity {
         } catch (Exception e) { js("window.__speedResult&&__speedResult('[]')"); }
       });
     }
+  }
+
+  /** 读已存节点并剔除提示节点残留；剔空时同步清选中/计数并删旧配置，避免假节点一直挂在界面上。 */
+  private String validStoredNodesJson() {
+    try {
+      String raw = getSharedPreferences("muxer", MODE_PRIVATE).getString("nodes_json", "[]");
+      JSONArray in = new JSONArray(raw), out = new JSONArray();
+      for (int i = 0; i < in.length(); i++) {
+        JSONArray a = in.optJSONArray(i); if (a == null) continue;
+        Subscription.Node n = new Subscription.Node();
+        n.name = a.optString(0); n.proto = a.optString(1); n.server = a.optString(2); n.port = a.optInt(3);
+        if (!Subscription.isNoticeNode(n)) out.put(a);
+      }
+      if (out.length() != in.length()) {
+        android.content.SharedPreferences.Editor ed = getSharedPreferences("muxer", MODE_PRIVATE).edit()
+            .putString("nodes_json", out.toString()).putInt("node_count", out.length());
+        if (out.length() == 0) {
+          ed.putString("selected_node", "");
+          new File(getFilesDir(), "sing-box.json").delete();
+        }
+        ed.apply();
+      }
+      return out.toString();
+    } catch (Exception e) { return "[]"; }
   }
 
   private void startVpn() {

@@ -21,10 +21,55 @@ final class Subscription {
 
   // 机场按 UA 分发格式：Clash 系拿 YAML，v2rayNG/Shadowrocket 拿 base64 链接，sing-box 拿 JSON。
   // 版本号须跟上各客户端最新版（2026-12-23 核查），太旧会被机场回“客户端太旧”提示节点。
+  // 多种 UA 写法：不同面板认的格式不一样（有的认 clash-verge，有的要求 ClashMeta/mihomo 等）。
   private static final String[] UAS = {
-    "clash-verge/v2.6.0", "ClashMetaForAndroid/2.11.38", "sing-box/1.14.10",
-    "v2rayNG/2.3.15", "Shadowrocket/2.2.94", "Mozilla/5.0 (Linux; Android 15) Muxer/0.3.3"
+    "clash-verge/v2.6.0", "ClashVerge/2.6.0", "clash-verge-rev/2.6.0",
+    "ClashMetaForAndroid/2.11.38", "mihomo/1.19.19", "clash.meta/1.19.19",
+    "sing-box/1.14.10", "SFA/1.14.10", "v2rayNG/2.3.15", "v2rayN/7.14.0",
+    "Shadowrocket/2.2.94", "FlClash/0.8.92", "Hiddify/2.5.7", "Karing/1.2.0",
+    "Stash/2.7.1", "Surge/5.16.0", "Quantumult%20X/1.5.0", "Loon/3.2.0",
+    "NekoBox/Android/1.3.9", "Mozilla/5.0 (Linux; Android 15) Muxer/0.3.4"
   };
+  // flag 参数尝试：Xboard/V2Board 用 flag=clash/sing-box/v2ray…，SSPanel 用 clash=1/sub=3。
+  // 每组 {参数名, 参数值, 配套 UA}；原链接已有同名参数时替换其值，不重复追加。
+  private static final String[][] FLAG_TRIES = {
+    {"flag", "clash", "ClashMetaForAndroid/2.11.38"},
+    {"flag", "meta", "mihomo/1.19.19"},
+    {"flag", "sing-box", "sing-box/1.14.10"},
+    {"flag", "v2ray", "v2rayNG/2.3.15"},
+    {"flag", "shadowrocket", "Shadowrocket/2.2.94"},
+    {"flag", "stash", "Stash/2.7.1"},
+    {"flag", "surge", "Surge/5.16.0"},
+    {"flag", "surfboard", "Surfboard/2.24.0"},
+    {"flag", "quantumultx", "Quantumult%20X/1.5.0"},
+    {"clash", "1", "clash-verge/v2.6.0"},
+    {"sub", "3", "clash-verge/v2.6.0"},
+    {"sub", "2", "v2rayNG/2.3.15"},
+    {"type", "clash", "ClashMetaForAndroid/2.11.38"},
+    {"target", "clash", "ClashMetaForAndroid/2.11.38"},
+    {"target", "sing-box", "sing-box/1.14.10"},
+    {"target", "v2ray", "v2rayNG/2.3.15"},
+  };
+
+  /** 给订阅链接加/替换查询参数（保留 token 等原参数与 # 片段）。 */
+  static String withParam(String url, String key, String value) {
+    String frag = "";
+    int h = url.indexOf('#');
+    if (h >= 0) { frag = url.substring(h); url = url.substring(0, h); }
+    int q = url.indexOf('?');
+    if (q < 0) return url + "?" + key + "=" + value + frag;
+    String base = url.substring(0, q), query = url.substring(q + 1);
+    StringBuilder out = new StringBuilder(); boolean replaced = false;
+    for (String part : query.split("&")) {
+      if (part.isEmpty()) continue;
+      String k = part.contains("=") ? part.substring(0, part.indexOf('=')) : part;
+      if (out.length() > 0) out.append('&');
+      if (k.equalsIgnoreCase(key)) { out.append(key).append('=').append(value); replaced = true; }
+      else out.append(part);
+    }
+    if (!replaced) { if (out.length() > 0) out.append('&'); out.append(key).append('=').append(value); }
+    return base + "?" + out + frag;
+  }
 
   static FetchResult fetch(String url, String ua) throws IOException {
     String cur = url;
@@ -63,12 +108,26 @@ final class Subscription {
     return "";
   }
 
-  /** 依次换 UA 拉取，解析到节点即停；全失败时抛出最具体的原因。 */
+  /** 依次换 UA、再加 flag 参数拉取，解析到真实节点即停；全失败时抛出最具体的原因。
+   *  机场回提示节点（客户端太旧等）时过滤后为空，会继续下一种尝试，不会把提示节点当真节点。 */
   static Result importUrl(String url) throws Exception {
     String bestErr = null; Result bestEmpty = null;
-    for (String ua : UAS) {
+    List<String[]> tries = new ArrayList<>(); // {url, ua}
+    Set<String> seenTry = new HashSet<>();
+    for (String ua : UAS) if (seenTry.add(url + "\n" + ua)) tries.add(new String[]{url, ua});
+    for (String[] f : FLAG_TRIES) {
+      String u = withParam(url, f[0], f[1]);
+      if (seenTry.add(u + "\n" + f[2])) tries.add(new String[]{u, f[2]});
+      // flag 链接再配一个通用 Clash UA 兜底
+      if (seenTry.add(u + "\n" + UAS[3])) tries.add(new String[]{u, UAS[3]});
+    }
+    Set<String> seenBody = new HashSet<>();
+    int attempts = 0;
+    for (String[] t : tries) {
+      attempts++;
       try {
-        FetchResult fr = fetch(url, ua);
+        FetchResult fr = fetch(t[0], t[1]);
+        if (!seenBody.add(fr.body)) continue; // 同样内容不重复解析
         Result r = parseDetailed(fr.body);
         if (!r.nodes.isEmpty()) return r;
         if (bestEmpty == null || r.detail.length() > bestEmpty.detail.length()) bestEmpty = r;
@@ -77,7 +136,7 @@ final class Subscription {
       }
     }
     if (bestEmpty != null && !bestEmpty.detail.isEmpty())
-      throw new Exception(bestEmpty.detail);
+      throw new Exception(bestEmpty.detail + "（已尝试 " + attempts + " 种 UA/flag 组合）");
     throw new Exception(bestErr != null ? bestErr : "拉取失败，请检查网络后重试");
   }
 
@@ -111,8 +170,7 @@ final class Subscription {
     dedupe(r.nodes);
     if (r.nodes.isEmpty() && r.detail.isEmpty()) {
       if (r.noticeFiltered > 0)
-        r.detail = "机场只返回了提示节点（客户端太旧/需升级之类），已过滤 " + r.noticeFiltered
-          + " 个；换 UA 重试后仍无真实节点，请在机场后台重置订阅或确认套餐未过期";
+        r.detail = "机场仍只返回提示节点（已过滤 " + r.noticeFiltered + " 个），无真实节点；请重置订阅或确认套餐未过期";
       else
         r.detail = "已拿到" + r.format + "但无可用节点"
           + (r.unsupported > 0 ? "（" + r.unsupported + " 个不支持协议：" + r.unsupportedTypes + "）" : "（内容为空或格式异常）");
