@@ -68,10 +68,11 @@ public class MainActivity extends Activity {
       Executors.newSingleThreadExecutor().execute(() -> {
         try {
           String u = url.trim();
-          String body = (u.startsWith("http://") || u.startsWith("https://")) ? Subscription.fetch(u) : u;
-          List<Subscription.Node> nodes = Subscription.parse(body);
+          Subscription.Result res = (u.startsWith("http://") || u.startsWith("https://"))
+              ? Subscription.importUrl(u) : Subscription.parseDetailed(u);
+          List<Subscription.Node> nodes = res.nodes;
           if (nodes.isEmpty()) {
-            js("window.__subResult&&__subResult(0," + q("未解析到节点，请检查订阅链接") + ",'[]')");
+            js("window.__subResult&&__subResult(0," + q(res.detail.isEmpty() ? "未解析到节点" : res.detail) + ",'[]')");
             return;
           }
           // 配置与订阅只存本机私有目录
@@ -85,9 +86,9 @@ public class MainActivity extends Activity {
           getSharedPreferences("muxer", MODE_PRIVATE).edit()
               .putString("nodes_json", arr.toString()).putString("selected_node", nodes.get(0).name).apply();
           js("window.__subResult&&__subResult(" + nodes.size() + ","
-              + q("订阅已导入 · " + nodes.size() + " 个节点") + "," + q(arr.toString()) + ")");
+              + q("订阅已导入 · " + nodes.size() + " 个节点（" + res.format + "）" + (res.unsupported>0 ? "，跳过不支持 "+res.unsupported+" 个" : "")) + "," + q(arr.toString()) + ")");
         } catch (Exception e) {
-          js("window.__subResult&&__subResult(0," + q("导入失败：" + e.getMessage()) + ",'[]')");
+          js("window.__subResult&&__subResult(0," + q("导入失败：" + (e.getMessage()==null?e.toString():e.getMessage())) + ",'[]')");
         }
       });
     }
