@@ -15,13 +15,15 @@ final class Subscription {
     List<Node> nodes = new ArrayList<>();
     String format = "未知", detail = "";
     int unsupported = 0; String unsupportedTypes = "";
+    int noticeFiltered = 0;
   }
   static class FetchResult { String body, ua; int status; }
 
-  // 机场按 UA 分发格式：Clash 系拿 YAML，v2rayNG/Shadowrocket 拿 base64 链接，sing-box 拿 JSON
+  // 机场按 UA 分发格式：Clash 系拿 YAML，v2rayNG/Shadowrocket 拿 base64 链接，sing-box 拿 JSON。
+  // 版本号须跟上各客户端最新版（2026-12-23 核查），太旧会被机场回“客户端太旧”提示节点。
   private static final String[] UAS = {
-    "clash-verge/v2.4.2", "ClashMetaForAndroid/2.11.7", "sing-box/1.12.0",
-    "v2rayNG/1.10.11", "Shadowrocket/2.2.60", "Mozilla/5.0 (Linux; Android 14) Muxer/0.3.2"
+    "clash-verge/v2.6.0", "ClashMetaForAndroid/2.11.38", "sing-box/1.14.10",
+    "v2rayNG/2.3.15", "Shadowrocket/2.2.94", "Mozilla/5.0 (Linux; Android 15) Muxer/0.3.3"
   };
 
   static FetchResult fetch(String url, String ua) throws IOException {
@@ -105,10 +107,15 @@ final class Subscription {
       else if (body.trim().startsWith("{")) { r.format = "JSON"; parseJson(body, r); }
       else { r.format = bodyRaw.trim().contains("://") ? "明文链接" : "base64 链接"; parseLines(body, r); }
     } catch (Exception e) { r.detail = r.format + " 解析出错：" + e.getMessage(); }
+    filterNoticeNodes(r);
     dedupe(r.nodes);
     if (r.nodes.isEmpty() && r.detail.isEmpty()) {
-      r.detail = "已拿到" + r.format + "但无可用节点"
-        + (r.unsupported > 0 ? "（" + r.unsupported + " 个不支持协议：" + r.unsupportedTypes + "）" : "（内容为空或格式异常）");
+      if (r.noticeFiltered > 0)
+        r.detail = "机场只返回了提示节点（客户端太旧/需升级之类），已过滤 " + r.noticeFiltered
+          + " 个；换 UA 重试后仍无真实节点，请在机场后台重置订阅或确认套餐未过期";
+      else
+        r.detail = "已拿到" + r.format + "但无可用节点"
+          + (r.unsupported > 0 ? "（" + r.unsupported + " 个不支持协议：" + r.unsupportedTypes + "）" : "（内容为空或格式异常）");
     }
     return r;
   }
@@ -121,6 +128,30 @@ final class Subscription {
       while (!seen.add(n.name)) n.name = baseName + " #" + (i++);
       try { n.outbound.put("tag", n.name); } catch (Exception ignored) {}
     }
+  }
+  /** 过滤机场提示/信息节点（客户端太旧、剩余流量、套餐到期等），它们不是真节点。
+   *  全是提示节点时 nodes 变空，importUrl 会自动换下一个 UA 重试。 */
+  private static void filterNoticeNodes(Result r) {
+    Iterator<Node> it = r.nodes.iterator();
+    while (it.hasNext()) {
+      Node n = it.next();
+      if (isNoticeNode(n)) { it.remove(); r.noticeFiltered++; }
+    }
+  }
+  private static final String[] NOTICE_KEYWORDS = {
+    "客户端太旧", "客户端过旧", "当前客户端", "请升级", "升级客户端", "升级到最新", "最新版本",
+    "更换客户端", "官网教程", "版本太旧", "版本过低", "请更新客户端", "更新客户端",
+    "剩余流量", "已用流量", "套餐到期", "到期时间", "过期时间", "流量重置", "距离下次重置",
+    "防失联", "官网地址", "官网：", "官网:", "订阅过期", "订阅已过期", "账户过期", "流量用完",
+    "pleaseupgrade", "upgradeclient", "clientistoold", "outdatedclient", "updateyourclient"
+  };
+  static boolean isNoticeNode(Node n) {
+    String server = n.server == null ? "" : n.server.trim().toLowerCase(Locale.ROOT);
+    if (server.equals("127.0.0.1") || server.equals("localhost")
+        || server.equals("0.0.0.0") || server.equals("::1")) return true;
+    String name = n.name == null ? "" : n.name.toLowerCase(Locale.ROOT).replaceAll("\\s", "");
+    for (String kw : NOTICE_KEYWORDS) if (name.contains(kw)) return true;
+    return false;
   }
   private static void unsupported(Result r, String type) {
     r.unsupported++;
