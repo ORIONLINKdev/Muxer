@@ -348,7 +348,7 @@ body.celebrate .pill .dots{display:none}
   <div class="panel">
     <div class="row entry" data-sheet="logs"><span class="k strong">连接日志</span><span class="v">查看<span class="chev">›</span></span></div>
     <div class="row entry" data-sheet="backup"><span class="k strong">备份与恢复</span><span class="v">导出配置<span class="chev">›</span></span></div>
-    <div class="row"><span class="k">关于</span><span class="v">Muxer 0.3.0 · sing-box 内核</span></div>
+    <div class="row"><span class="k">关于</span><span class="v">Muxer 0.3.1 · sing-box 内核</span></div>
   </div>
  </section>
 </main>
@@ -408,6 +408,7 @@ function setState(s){const prev=state;state=s;document.body.dataset.state=s;
 }
 function toggle(){if(!NODES.length){showToast("先导入订阅");openSheet("import");return}if(window.AndroidBridge){addLog(state==="on"?"断开连接":"开始连接 "+node.name);AndroidBridge.toggleVpn()}else showToast("请在 Muxer 应用内使用")}
 window.__vpnState=function(s,msg){addLog("状态 "+s+(msg?" "+msg:""));if(s==="connecting")setState("connecting");else if(s==="on")setState("on");else{setState("off");if(msg)showToast(msg)}};
+window.__toast=function(t){showToast(t)};
 window.__loadNodes=function(namesJson,selected){try{const arr=JSON.parse(namesJson);NODES.length=0;arr.forEach(n=>NODES.push([n[0],n[1],0,n[2],n[3]]));
  const sel=NODES.find(n=>n[0]===selected)||NODES[0];if(sel){node={name:sel[0],proto:sel[1],lat:0};$("#rowNode").innerHTML=sel[0]+"<small>"+sel[1]+"</small>"}renderNodes();setState(state)}catch(e){}};
 window.__subResult=function(count,msg,namesJson){showToast(msg);addLog(msg);if(count>0)window.__loadNodes(namesJson,"")};
@@ -446,8 +447,8 @@ const SHEETS={
  import:`<h3>订阅导入</h3><p class="desc">粘贴订阅链接，节点自动更新。链接只保存在本机。</p>
   <textarea class="field" id="subUrl" rows="3" placeholder="https://…/subscribe?token=…"></textarea>
   <button class="primary" id="subImport">导入订阅</button><button class="ghost" data-close>取消</button>`,
- scan:`<h3>扫码导入</h3><p class="desc">扫码后把链接粘贴到订阅导入。</p>
-  <button class="primary" id="goImport">去粘贴链接</button><button class="ghost" data-close>取消</button>`,
+ scan:`<h3>扫码导入</h3><p class="desc">对准订阅或节点二维码，扫到自动导入。</p>
+  <button class="primary" id="startScan">打开相机扫码</button><button class="ghost" data-close>取消</button>`,
  traffic:`<h3>流量统计</h3><p class="desc" id="trafficDesc">本次连接流量</p>
   <div class="panel"><div class="row"><span class="k">下载</span><span class="v" id="trafficDown">—</span></div>
   <div class="row"><span class="k">上传</span><span class="v" id="trafficUp">—</span></div></div>
@@ -483,6 +484,7 @@ function openSheet(k){sheet.innerHTML=SHEETS[k];sheetWrap.classList.add("open");
  sheet.querySelectorAll(".switch").forEach(s=>s.onclick=()=>s.classList.toggle("on"));
  sheet.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>sheetWrap.classList.remove("open"));
  sheet.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>{sheetWrap.classList.remove("open");showToast(b.dataset.done)});
+ const ss=sheet.querySelector("#startScan");if(ss)ss.onclick=()=>{sheetWrap.classList.remove("open");if(window.AndroidBridge)AndroidBridge.startScan()};
  const gi=sheet.querySelector("#goImport,#goImport2");if(gi)gi.onclick=()=>openSheet("import");
  const ll=sheet.querySelector("#logList");if(ll)ll.innerHTML=LOGS.length?LOGS.map(x=>'<div class="logline">'+x.replace(/</g,"&lt;")+"</div>").join(""):'<div class="logline">暂无日志</div>';
  try{const a=AndroidBridge.traffic().split(",");const td=sheet.querySelector("#trafficDown"),tu=sheet.querySelector("#trafficUp");if(td){td.textContent=(+a[0]/1048576).toFixed(1)+" MB";tu.textContent=(+a[1]/1048576).toFixed(1)+" MB"}}catch(e){}

@@ -20,6 +20,7 @@ import java.util.concurrent.Executors;
 public class MainActivity extends Activity {
   private WebView web;
   private static final int REQ_VPN = 1001;
+  private static final int REQ_SCAN = 1002;
 
   @Override protected void onCreate(Bundle b) {
     super.onCreate(b);
@@ -66,7 +67,8 @@ public class MainActivity extends Activity {
     @JavascriptInterface public void importSubscription(final String url) {
       Executors.newSingleThreadExecutor().execute(() -> {
         try {
-          String body = Subscription.fetch(url.trim());
+          String u = url.trim();
+          String body = (u.startsWith("http://") || u.startsWith("https://")) ? Subscription.fetch(u) : u;
           List<Subscription.Node> nodes = Subscription.parse(body);
           if (nodes.isEmpty()) {
             js("window.__subResult&&__subResult(0," + q("未解析到节点，请检查订阅链接") + ",'[]')");
@@ -88,6 +90,9 @@ public class MainActivity extends Activity {
           js("window.__subResult&&__subResult(0," + q("导入失败：" + e.getMessage()) + ",'[]')");
         }
       });
+    }
+    @JavascriptInterface public void startScan() {
+      runOnUiThread(() -> startActivityForResult(new Intent(MainActivity.this, ScanActivity.class), REQ_SCAN));
     }
     @JavascriptInterface public String traffic() {
       int uid = android.os.Process.myUid();
@@ -152,6 +157,12 @@ public class MainActivity extends Activity {
   }
   @Override protected void onActivityResult(int req, int res, Intent data) {
     super.onActivityResult(req, res, data);
+    if (req == REQ_SCAN) {
+      if (res == RESULT_OK && data != null && data.getStringExtra("scan_result") != null) {
+        js("window.__toast&&__toast('扫码成功，正在导入…')");
+        new Bridge().importSubscription(data.getStringExtra("scan_result"));
+      } else js("window.__toast&&__toast('已取消扫码')");
+    }
     if (req == REQ_VPN) {
       if (res == RESULT_OK) startVpn();
       else js("window.__vpnState&&__vpnState('off'," + q("未授权 VPN，未连接") + ")");
