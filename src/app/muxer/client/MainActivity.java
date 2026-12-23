@@ -5,7 +5,13 @@ import android.net.VpnService;
 import android.os.Bundle;
 import android.view.View;
 import android.webkit.*;
-import org.json.JSONArray;
+import org.json.*;
+import android.net.TrafficStats;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.*;
+import java.util.concurrent.*;
 import java.io.File;
 import java.io.FileWriter;
 import java.util.List;
@@ -33,8 +39,12 @@ public class MainActivity extends Activity {
     setContentView(web);
     MuxerVpnService.stateListener = (state, msg) ->
         js("window.__vpnState&&__vpnState(" + q(state) + "," + q(msg) + ")");
-    if (MuxerVpnService.running)
-      web.postDelayed(() -> js("window.__vpnState&&__vpnState('on','')"), 600);
+    web.postDelayed(() -> {
+      String nodes = getSharedPreferences("muxer", MODE_PRIVATE).getString("nodes_json", "[]");
+      String sel = getSharedPreferences("muxer", MODE_PRIVATE).getString("selected_node", "");
+      js("window.__loadNodes&&__loadNodes(" + q(nodes) + "," + q(sel) + ")");
+      js("window.__vpnState&&__vpnState(" + q(MuxerVpnService.running ? "on" : "off") + ",'')");
+    }, 600);
   }
 
   private void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
@@ -69,12 +79,67 @@ public class MainActivity extends Activity {
           getSharedPreferences("muxer", MODE_PRIVATE).edit()
               .putString("subscription_url", url.trim()).putInt("node_count", nodes.size()).apply();
           JSONArray arr = new JSONArray();
-          for (Subscription.Node n : nodes) arr.put(new JSONArray().put(n.name).put(n.proto));
+          for (Subscription.Node n : nodes) arr.put(new JSONArray().put(n.name).put(n.proto).put(n.server).put(n.port));
+          getSharedPreferences("muxer", MODE_PRIVATE).edit()
+              .putString("nodes_json", arr.toString()).putString("selected_node", nodes.get(0).name).apply();
           js("window.__subResult&&__subResult(" + nodes.size() + ","
               + q("订阅已导入 · " + nodes.size() + " 个节点") + "," + q(arr.toString()) + ")");
         } catch (Exception e) {
           js("window.__subResult&&__subResult(0," + q("导入失败：" + e.getMessage()) + ",'[]')");
         }
+      });
+    }
+    @JavascriptInterface public String traffic() {
+      int uid = android.os.Process.myUid();
+      long rx = TrafficStats.getUidRxBytes(uid), tx = TrafficStats.getUidTxBytes(uid);
+      return Math.max(0, rx) + "," + Math.max(0, tx);
+    }
+    @JavascriptInterface public void selectNode(final String name) {
+      Executors.newSingleThreadExecutor().execute(() -> {
+        try {
+          getSharedPreferences("muxer", MODE_PRIVATE).edit().putString("selected_node", name).apply();
+          File f = new File(getFilesDir(), "sing-box.json");
+          if (f.exists()) {
+            JSONObject cfg = new JSONObject(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+            JSONArray outs = cfg.getJSONArray("outbounds");
+            for (int i = 0; i < outs.length(); i++) {
+              JSONObject o = outs.getJSONObject(i);
+              if ("selector".equals(o.optString("type"))) o.put("default", name);
+            }
+            Files.write(f.toPath(), cfg.toString(2).getBytes(StandardCharsets.UTF_8));
+          }
+          if (MuxerVpnService.running) {
+            js("window.__vpnState&&__vpnState('connecting','')");
+            startService(new Intent(MainActivity.this, MuxerVpnService.class).setAction(MuxerVpnService.ACTION_STOP));
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> startVpn(), 900);
+          }
+        } catch (Exception e) { js("window.__vpnState&&__vpnState('off'," + q("切换失败：" + e.getMessage()) + ")"); }
+      });
+    }
+    @JavascriptInterface public void speedTest(final String json) {
+      Executors.newSingleThreadExecutor().execute(() -> {
+        try {
+          JSONArray in = new JSONArray(json); int n = in.length();
+          long[] lat = new long[n]; Arrays.fill(lat, -1);
+          ExecutorService pool = Executors.newFixedThreadPool(Math.min(16, Math.max(1, n)));
+          List<Future<?>> fs = new ArrayList<>();
+          for (int i = 0; i < n; i++) { final int idx = i;
+            fs.add(pool.submit(() -> {
+              try {
+                JSONArray a = in.getJSONArray(idx);
+                long t0 = System.nanoTime();
+                try (Socket sock = new Socket()) {
+                  sock.connect(new InetSocketAddress(a.getString(0), a.getInt(1)), 3000);
+                }
+                lat[idx] = Math.max(1, (System.nanoTime() - t0) / 1_000_000);
+              } catch (Exception ignored) {}
+            }));
+          }
+          for (Future<?> f : fs) f.get(8, TimeUnit.SECONDS);
+          pool.shutdownNow();
+          JSONArray out = new JSONArray(); for (long v : lat) out.put(v);
+          js("window.__speedResult&&__speedResult(" + q(out.toString()) + ")");
+        } catch (Exception e) { js("window.__speedResult&&__speedResult('[]')"); }
       });
     }
   }

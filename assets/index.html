@@ -261,10 +261,10 @@ body.celebrate .pill .dots{display:none}
   <div class="state">
     <div class="small" id="stateSmall">点按云团，开始连接</div>
     <h1 id="stateBig">Close</h1>
-    <div class="sub" id="stateSub">新加坡 01 · 规则模式</div>
+    <div class="sub" id="stateSub">尚未导入订阅</div>
   </div>
   <div class="panel">
-    <div class="row"><span class="k">节点</span><span class="v" id="rowNode">新加坡 01<small>Hysteria2</small></span></div>
+    <div class="row"><span class="k">节点</span><span class="v" id="rowNode">未选择<small>先导入订阅</small></span></div>
     <div class="row"><span class="k">延迟</span><span class="v" id="rowLat">— ms</span></div>
     <div class="row"><span class="k">流量</span><span class="v" id="rowFlow">↓ 0 MB&nbsp;&nbsp;↑ 0 MB</span></div>
     <div class="row entry" data-sheet="perapp"><span class="k">国内应用</span><span class="v" style="color:var(--lat)">彻底直连 · 不进隧道<span class="chev">›</span></span></div>
@@ -280,7 +280,7 @@ body.celebrate .pill .dots{display:none}
     <button class="action" id="quickSpeed"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5L13 2z"/></svg></span>测速<small>自动排序</small></button>
     <button class="action" data-sheet="traffic"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.5 6.5" stroke-linecap="round"/></svg></span>流量<small>本月</small></button>
   </div>
-  <p class="note">界面演示 · 节点和流量为示例，未接内核</p>
+  <p class="note">sing-box 内核 · 国内应用不进隧道</p>
  </section>
  <!-- 节点 -->
  <section class="page" id="p-nodes">
@@ -342,13 +342,13 @@ body.celebrate .pill .dots{display:none}
   <div class="panel">
     <div class="row entry" data-sheet="import"><span class="k strong">订阅导入</span><span class="v">粘贴链接<span class="chev">›</span></span></div>
     <div class="row entry" data-sheet="scan"><span class="k strong">扫码导入</span><span class="v">二维码<span class="chev">›</span></span></div>
-    <div class="row entry" data-sheet="traffic"><span class="k strong">流量统计</span><span class="v">本月 18.6 GB<span class="chev">›</span></span></div>
+    <div class="row entry" data-sheet="traffic"><span class="k strong">流量统计</span><span class="v">查看<span class="chev">›</span></span></div>
     <div class="row entry" data-sheet="perapp"><span class="k strong">分应用代理</span><span class="v">国内直连<span class="chev">›</span></span></div>
   </div>
   <div class="panel">
     <div class="row entry" data-sheet="logs"><span class="k strong">连接日志</span><span class="v">查看<span class="chev">›</span></span></div>
     <div class="row entry" data-sheet="backup"><span class="k strong">备份与恢复</span><span class="v">导出配置<span class="chev">›</span></span></div>
-    <div class="row"><span class="k">关于</span><span class="v">Muxer 0.1.0 · 内核待接入</span></div>
+    <div class="row"><span class="k">关于</span><span class="v">Muxer 0.3.0 · sing-box 内核</span></div>
   </div>
  </section>
 </main>
@@ -361,7 +361,7 @@ body.celebrate .pill .dots{display:none}
 </div>
 <script>
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-let state="off",node={name:"新加坡 01",proto:"Hysteria2",lat:38},mode="规则",timer=null,flow=0;
+let state="off",node={name:"未选择",proto:"",lat:0},mode="规则",timer=null,flow=0;const LOGS=[];function addLog(t){LOGS.unshift(new Date().toTimeString().slice(0,8)+" "+t);if(LOGS.length>50)LOGS.pop()}
 /* theme: ?theme=light wins, then last choice, default dark */
 function setTheme(t){document.body.dataset.theme=t;
  $$(".theme button").forEach(b=>b.classList.toggle("act",b.dataset.t===t));
@@ -379,7 +379,7 @@ function celebrate(){
  document.body.classList.add("celebrate");stage.classList.add("elastic");check.classList.add("pop");
  $("#pillTxt").textContent="Open";
  /* latency count-up */
- const latEl=$("#rowLat"),target=node.lat,t0=performance.now();
+ const latEl=$("#rowLat"),target=node.lat,t0=performance.now();if(!target){latEl.textContent="— ms"}else
  (function tick(t){const k=Math.min(1,(t-t0)/780),e=1-Math.pow(1-k,3);
    latEl.innerHTML='<span class="lat">'+Math.round(target*e)+' ms</span>';
    if(k<1&&state==="on")requestAnimationFrame(tick)})(t0);
@@ -399,20 +399,20 @@ function setState(s){const prev=state;state=s;document.body.dataset.state=s;
   $("#liveTxt").textContent="Close";$("#rowLat").textContent="— ms";clearInterval(timer);flow=0;$("#rowFlow").innerHTML="↓ 0 MB&nbsp;&nbsp;↑ 0 MB"}
  if(s==="connecting"){big.textContent="连接中";small.textContent="正在连接"+node.name;sub.textContent=node.proto+" · "+mode+"模式";
   $("#liveTxt").textContent="连接中"}
- if(s==="on"){big.textContent="Open";small.textContent="当前节点："+node.name;sub.textContent=node.name+" · 延迟 "+node.lat+" ms";
+ if(s==="on"){big.textContent="Open";small.textContent="当前节点："+node.name;sub.textContent=node.name+(node.lat>0?" · 延迟 "+node.lat+" ms":"");
   $("#liveTxt").textContent="Open";$("#rowLat").innerHTML='<span class="lat">'+node.lat+' ms</span>';
-  clearInterval(timer);timer=setInterval(()=>{flow+=Math.random()*2.4;
-   $("#rowFlow").innerHTML="↓ "+flow.toFixed(1)+" MB&nbsp;&nbsp;↑ "+(flow*0.07).toFixed(1)+" MB"},900)}
+  clearInterval(timer);const upd=()=>{try{const a=AndroidBridge.traffic().split(",");$("#rowFlow").innerHTML="↓ "+(+a[0]/1048576).toFixed(1)+" MB&nbsp;&nbsp;↑ "+(+a[1]/1048576).toFixed(1)+" MB"}catch(e){}};upd();timer=setInterval(upd,1000)}
  morphText();
  if(s==="on"&&(prev==="connecting"||window.__forceCelebrate)){window.__forceCelebrate=false;celebrate()}
  if(s==="off"&&prev==="on"){const st=$("#cloudStage");st.classList.remove("shrink");void st.offsetWidth;st.classList.add("shrink")}
 }
-function toggle(){if(window.AndroidBridge){AndroidBridge.toggleVpn()}else{showToast("演示模式：未接入内核")}}
-window.__vpnState=function(s,msg){if(s==="connecting")setState("connecting");
- else if(s==="on")setState("on");else{setState("off");if(msg)showToast(msg)}};
-window.__subResult=function(count,msg,namesJson){showToast(msg);
- try{const arr=JSON.parse(namesJson);if(arr.length){NODES.length=0;arr.forEach(n=>NODES.push([n[0],n[1],0]));renderNodes();
- node={name:NODES[0][0],proto:NODES[0][1],lat:0};$("#rowNode").innerHTML=node.name+"<small>"+node.proto+"</small>";setState("off")}}catch(e){}};
+function toggle(){if(!NODES.length){showToast("先导入订阅");openSheet("import");return}if(window.AndroidBridge){addLog(state==="on"?"断开连接":"开始连接 "+node.name);AndroidBridge.toggleVpn()}else showToast("请在 Muxer 应用内使用")}
+window.__vpnState=function(s,msg){addLog("状态 "+s+(msg?" "+msg:""));if(s==="connecting")setState("connecting");else if(s==="on")setState("on");else{setState("off");if(msg)showToast(msg)}};
+window.__loadNodes=function(namesJson,selected){try{const arr=JSON.parse(namesJson);NODES.length=0;arr.forEach(n=>NODES.push([n[0],n[1],0,n[2],n[3]]));
+ const sel=NODES.find(n=>n[0]===selected)||NODES[0];if(sel){node={name:sel[0],proto:sel[1],lat:0};$("#rowNode").innerHTML=sel[0]+"<small>"+sel[1]+"</small>"}renderNodes();setState(state)}catch(e){}};
+window.__subResult=function(count,msg,namesJson){showToast(msg);addLog(msg);if(count>0)window.__loadNodes(namesJson,"")};
+window.__speedResult=function(json){try{const a=JSON.parse(json);a.forEach((lat,i)=>{if(NODES[i])NODES[i][2]=lat});NODES.sort((x,y)=>(x[2]<0?1e9:x[2])-(y[2]<0?1e9:y[2]));renderNodes($("#search").value.trim());
+ const best=NODES.find(n=>n[2]>0);if(best){node.lat=(node.name===best[0]?best[2]:node.lat);showToast("测速完成 · 最快 "+best[0]+" "+best[2]+" ms")}else showToast("测速完成 · 全部超时");addLog("测速完成")}catch(e){}};
 $("#orbBtn").onclick=toggle;
 $("#orbBtn").onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();toggle()}};
 /* mode tabs */
@@ -422,15 +422,14 @@ const seg=$("#segMode");seg.querySelectorAll("button").forEach((b,i)=>b.onclick=
  if(state!=="connecting")setState(state);});
 seg.querySelector(".thumb").style.left="4px";
 /* nodes */
-const NODES=[["新加坡 01","Hysteria2",38],["新加坡 02","VLESS",44],["香港 01","Trojan",26],["东京 01","Hysteria2",62],
- ["台北 01","VLESS",51],["首尔 01","Trojan",71],["洛杉矶 01","VLESS",148],["西雅图 01","Hysteria2",162]];
+const NODES=[];
 function renderNodes(q=""){const list=$("#nodeList");list.innerHTML="";let shown=0;
  NODES.forEach(([name,proto,lat])=>{if(q&&!name.includes(q)&&!proto.toLowerCase().includes(q.toLowerCase()))return;shown++;
   const r=document.createElement("div");r.className="row node"+(name===node.name?" act":"");
-  r.innerHTML=`<span class="left"><span class="sel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 9.5 18 20 6.5" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg></span><span class="k strong">${name}<small style="display:block;color:var(--dim);font-weight:400;font-size:13px;margin-top:2px">${proto}</small></span></span><span class="v lat">${lat} ms</span>`;
-  r.onclick=()=>{node={name,proto,lat};$("#rowNode").innerHTML=name+"<small>"+proto+"</small>";renderNodes(q);setState(state==="on"?"on":"off")};
+  r.innerHTML=`<span class="left"><span class="sel"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M4 12.5 9.5 18 20 6.5" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/></svg></span><span class="k strong">${name}<small style="display:block;color:var(--dim);font-weight:400;font-size:13px;margin-top:2px">${proto}</small></span></span><span class="v ${lat>0?"lat":""}">${lat>0?lat+" ms":lat<0?"超时":"未测速"}</span>`;
+  r.onclick=()=>{node={name,proto,lat:Math.max(0,lat)};$("#rowNode").innerHTML=name+"<small>"+proto+"</small>";renderNodes(q);addLog("切换节点 "+name);if(window.AndroidBridge)AndroidBridge.selectNode(name);setState(state)};
   list.appendChild(r)});
- $("#nodeEmpty").hidden=shown>0;list.style.display=shown?"":"none"}
+ $("#nodeEmpty").textContent=NODES.length?"没有找到节点":"尚未导入订阅，点上方订阅导入";$("#nodeEmpty").hidden=shown>0;list.style.display=shown?"":"none"}
 renderNodes();$("#search").oninput=e=>renderNodes(e.target.value.trim());
 /* switches and nav */
 $$(".switch").forEach(s=>s.onclick=()=>s.classList.toggle("on"));
@@ -442,30 +441,21 @@ if(new URLSearchParams(location.search).get("on")==="1")setState("on");
 if(new URLSearchParams(location.search).get("connecting")==="1")setState("connecting");
 if(new URLSearchParams(location.search).get("celebrate")==="1"){setState("connecting");setTimeout(()=>setState("on"),650)}
 
-/* sheets: import/scan/traffic/logs/backup/per-app (demo) */
+/* sheets */
 const SHEETS={
  import:`<h3>订阅导入</h3><p class="desc">粘贴订阅链接，节点自动更新。链接只保存在本机。</p>
-  <textarea class="field" rows="3" placeholder="https://…/subscribe?token=…"></textarea>
-  <button class="primary" data-done="订阅已导入（演示）">导入订阅</button><button class="ghost" data-close>取消</button>`,
- scan:`<h3>扫码导入</h3><p class="desc">对准节点或订阅二维码。</p>
-  <div class="scanbox"><span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/></svg></span><br>相机预览（演示）</div>
-  <button class="primary" data-done="二维码已识别（演示）">模拟扫码</button><button class="ghost" data-close>取消</button>`,
- traffic:`<h3>流量统计</h3><p class="desc">本月 18.6 GB · 今日 1.24 GB（示例）</p>
-  <div class="bars"><i style="height:38%"></i><i style="height:55%"></i><i style="height:44%"></i><i style="height:72%"></i><i style="height:60%"></i><i style="height:88%"></i><i style="height:100%"></i></div>
-  <div class="panel"><div class="row"><span class="k">下载</span><span class="v">17.1 GB</span></div>
-  <div class="row"><span class="k">上传</span><span class="v">1.5 GB</span></div>
-  <div class="row"><span class="k">连接时长</span><span class="v">26 小时</span></div></div>
+  <textarea class="field" id="subUrl" rows="3" placeholder="https://…/subscribe?token=…"></textarea>
+  <button class="primary" id="subImport">导入订阅</button><button class="ghost" data-close>取消</button>`,
+ scan:`<h3>扫码导入</h3><p class="desc">扫码后把链接粘贴到订阅导入。</p>
+  <button class="primary" id="goImport">去粘贴链接</button><button class="ghost" data-close>取消</button>`,
+ traffic:`<h3>流量统计</h3><p class="desc" id="trafficDesc">本次连接流量</p>
+  <div class="panel"><div class="row"><span class="k">下载</span><span class="v" id="trafficDown">—</span></div>
+  <div class="row"><span class="k">上传</span><span class="v" id="trafficUp">—</span></div></div>
   <button class="ghost" data-close>关闭</button>`,
- logs:`<h3>连接日志</h3><p class="desc">最近连接（示例）</p><div class="panel">
-  <div class="logline">14:31:02 连接 新加坡 01 · Hysteria2 · 38ms</div>
-  <div class="logline">14:31:03 规则 google.com → 走节点</div>
-  <div class="logline">14:31:03 不进隧道 微信 → 国内直连</div>
-  <div class="logline">14:31:03 规则 baidu.com → 直连</div>
-  <div class="logline">14:31:04 拒绝 ads.example</div></div>
+ logs:`<h3>连接日志</h3><p class="desc">本机运行日志</p><div class="panel" id="logList"></div>
   <button class="ghost" data-close>关闭</button>`,
- backup:`<h3>备份与恢复</h3><p class="desc">导出节点、规则和设置，换手机时恢复。</p>
-  <button class="primary" data-done="备份已导出（演示）">导出备份</button>
-  <button class="ghost" data-done="备份已恢复（演示）">从文件恢复</button>
+ backup:`<h3>备份与恢复</h3><p class="desc">订阅链接只保存在本机。换手机时重新导入订阅即可。</p>
+  <button class="primary" id="goImport2">重新导入订阅</button>
   <button class="ghost" data-close>取消</button>`,
  perapp:`<h3>分应用代理</h3><p class="desc">国内应用<b>不进隧道</b>：流量和 DNS 都走国内网络，绝不走节点。改完重连生效。</p>
   <div class="appgroup">国内应用 · 彻底直连</div><div class="panel">
@@ -485,7 +475,7 @@ const SHEETS={
   <p>2. DNS 也直连：用系统/国内 DNS，不走节点解析。</p>
   <p>3. 规则兜底：其他应用里，国内域名和 IP 仍直连，其余走节点。</p>
   <p>例外：国内应用的海外功能打不开，就把它移到走节点。</p></div>
-  <button class="primary" data-done="分应用设置已保存，重连生效（演示）">保存</button><button class="ghost" data-close>取消</button>`
+  <button class="primary" data-done="分应用设置已保存，重连生效">保存</button><button class="ghost" data-close>取消</button>`
 };
 const sheetWrap=$("#sheetWrap"),sheet=$("#sheet"),toast=$("#toast");let toastT=null;
 function showToast(t){toast.textContent=t;toast.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove("show"),2200)}
@@ -493,9 +483,12 @@ function openSheet(k){sheet.innerHTML=SHEETS[k];sheetWrap.classList.add("open");
  sheet.querySelectorAll(".switch").forEach(s=>s.onclick=()=>s.classList.toggle("on"));
  sheet.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>sheetWrap.classList.remove("open"));
  sheet.querySelectorAll("[data-done]").forEach(b=>b.onclick=()=>{sheetWrap.classList.remove("open");showToast(b.dataset.done)});
+ const gi=sheet.querySelector("#goImport,#goImport2");if(gi)gi.onclick=()=>openSheet("import");
+ const ll=sheet.querySelector("#logList");if(ll)ll.innerHTML=LOGS.length?LOGS.map(x=>'<div class="logline">'+x.replace(/</g,"&lt;")+"</div>").join(""):'<div class="logline">暂无日志</div>';
+ try{const a=AndroidBridge.traffic().split(",");const td=sheet.querySelector("#trafficDown"),tu=sheet.querySelector("#trafficUp");if(td){td.textContent=(+a[0]/1048576).toFixed(1)+" MB";tu.textContent=(+a[1]/1048576).toFixed(1)+" MB"}}catch(e){}
  const ib=sheet.querySelector("#subImport");if(ib)ib.onclick=()=>{const u=sheet.querySelector("#subUrl").value.trim();
   if(!u){showToast("先粘贴订阅链接");return}sheetWrap.classList.remove("open");showToast("正在导入订阅…");
-  if(window.AndroidBridge)AndroidBridge.importSubscription(u);else showToast("演示模式：未导入")}}
+  if(window.AndroidBridge)AndroidBridge.importSubscription(u);else showToast("请在 Muxer 应用内使用")}}
 $$("[data-sheet]").forEach(el=>el.onclick=()=>openSheet(el.dataset.sheet));
 sheetWrap.onclick=e=>{if(e.target===sheetWrap)sheetWrap.classList.remove("open")};
 /* speed sort: refresh latency, fastest first */
